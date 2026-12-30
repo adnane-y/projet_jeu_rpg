@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#165b53">
+  <title>Les Brumes de la Forêt — Fantasy</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script id="config-jeu" type="application/json">{{ configuration | tojson }}</script>
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+  <main id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">❦</span><span>Les Brumes de la Forêt</span></div>
+      <div class="top-actions">
+        <button id="sound-toggle" type="button" class="button small sound-button" aria-pressed="true" aria-label="Activer ou couper le son">♪ Son activé</button>
+        <button id="volume-toggle" type="button" class="button small" aria-expanded="false" aria-controls="volume-panel">Volume</button>
+      </div>
+      <div id="volume-panel" class="volume-panel paper" hidden>
+        <label for="music-volume">Musique <span id="music-val"></span></label>
+        <input id="music-volume" type="range" min="0" max="100">
+        <label for="effects-volume">Effets <span id="effects-val"></span></label>
+        <input id="effects-volume" type="range" min="0" max="100">
+      </div>
+    </header>
+
+    <section id="menu-screen" class="menu-screen">
+      <div class="menu-landscape">
+        <div class="menu-hero-wrap"><img class="menu-hero" data-image="heros" alt="Aventurier fantasy aux lunettes et aux cheveux attachés"></div>
+        <div class="menu-card paper">
+          <span class="ornament" aria-hidden="true">❦</span>
+          <h1>Les Brumes<br>de la Forêt</h1>
+          <div class="gold-line"></div>
+          <p>Réveille-toi dans une forêt enchantée. Pars avec un simple couteau, découvre ses secrets et affronte le dragon gardien.</p>
+          <form id="new-game-form">
+            <label for="player-name">Nom de l'aventurier</label>
+            <input id="player-name" maxlength="28" value="Bob" placeholder="Bob" autocomplete="off">
+            <button type="submit" class="button gold large">Commencer l'aventure</button>
+          </form>
+          <button type="button" class="button teal wide" id="load-button">Charger une partie</button>
+          <button type="button" class="button cream wide" id="import-button">Importer une sauvegarde JSON</button>
+          <div class="menu-actions"><button type="button" class="text-button" id="about-button">À propos</button><button type="button" class="text-button" id="quit-button">Quitter</button></div>
+          <p id="menu-feedback" class="feedback" aria-live="polite"></p>
+          <input type="file" id="save-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </section>
+
+    <section id="game-screen" class="game-screen" hidden>
+      <div class="game-toolbar">
+        <div class="quest-label"><span class="quest-leaf" aria-hidden="true">❋</span><div><h1>La forêt enchantée</h1><p>Explore, entraîne-toi et vaincs le dragon gardien.</p></div></div>
+        <div class="toolbar-buttons"><button id="export-button" class="button small cream" type="button">Exporter JSON</button><button id="save-button" class="button small teal" type="button">Sauvegarder</button><button id="back-button" class="button small cream" type="button">Menu</button></div>
+      </div>
+
+      <div class="game-grid">
+        <aside class="left-column">
+          <section class="paper hero-panel">
+            <div class="portrait"><img data-image="heros" alt="Portrait de ton aventurier"></div>
+            <div class="hero-name-row"><h2 id="hero-name"></h2><span class="level-badge" id="hero-level"></span></div>
+            <div class="stat-row"><span>♥ Vie</span><strong id="hp-text"></strong></div>
+            <div id="hp-meter" class="meter" role="progressbar" aria-label="Points de vie" aria-valuemin="0"><div id="hp-fill" class="meter-fill health"></div></div>
+            <div class="stat-row"><span>✦ Expérience</span><strong id="xp-text"></strong></div>
+            <div id="xp-meter" class="meter" role="progressbar" aria-label="Expérience" aria-valuemin="0"><div id="xp-fill" class="meter-fill xp"></div></div>
+            <div class="stat-grid"><div><span>⚔ Attaque</span><strong id="attack-stat"></strong></div><div><span>◆ Défense</span><strong id="defense-stat"></strong></div></div>
+          </section>
+
+          <section class="paper inventory-panel">
+            <h2 class="panel-heading">Inventaire</h2>
+            <div id="inventory-list" class="inventory-items"></div>
+            <h3 class="mini-heading">Armes</h3>
+            <div id="weapons-list" class="weapons-list"></div>
+          </section>
+        </aside>
+
+        <section class="middle-column">
+          <div id="scene" class="scene">
+            <div class="scene-shade"></div>
+            <div class="scene-caption" id="explore-caption"><span class="scene-mode">Exploration</span><h2 id="area-name"></h2><p id="scene-description"></p></div>
+
+            <div id="enemy-card" class="enemy-card" hidden>
+              <div class="enemy-title-row"><span id="enemy-level" class="enemy-badge"></span><h2 id="enemy-name"></h2></div>
+              <div class="stat-row enemy-stat-row"><span>Vie du monstre</span><strong id="enemy-hp-text"></strong></div>
+              <div id="enemy-meter" class="meter enemy-meter" role="progressbar" aria-label="Vie du monstre" aria-valuemin="0"><div id="enemy-hp-fill" class="meter-fill enemy"></div></div>
+              <p id="enemy-stats"></p>
+            </div>
+            <div id="monster-stage" class="monster-stage" hidden><div class="monster-shadow"></div><img id="enemy-image" alt="Monstre de la forêt"><div id="damage-pop" class="damage-pop" aria-hidden="true"></div></div>
+            <div id="scene-toast" class="scene-toast" aria-live="polite"></div>
+          </div>
+
+          <section id="explore-panel" class="action-deck paper">
+            <div class="action-heading"><h2>Déplacement</h2><span>Flèches du clavier ou carte</span></div>
+            <div class="directions" aria-label="Déplacements">
+              <button type="button" class="action-card" data-dir="n"><span aria-hidden="true">↑</span><strong>Nord</strong></button>
+              <button type="button" class="action-card" data-dir="o"><span aria-hidden="true">←</span><strong>Ouest</strong></button>
+              <button type="button" class="action-card" data-dir="s"><span aria-hidden="true">↓</span><strong>Sud</strong></button>
+              <button type="button" class="action-card" data-dir="e"><span aria-hidden="true">→</span><strong>Est</strong></button>
+            </div>
+            <button id="rest-button" class="button cream wide rest-button" type="button">✦ Se reposer dans la clairière</button>
+          </section>
+
+          <section id="combat-panel" class="action-deck paper" hidden>
+            <div class="action-heading"><h2>À toi de jouer</h2><span>Une action par tour</span></div>
+            <div class="combat-controls">
+              <div class="attack-column"><label for="weapon-select">Arme utilisée</label><select id="weapon-select"></select><button id="attack-button" class="action-card attack-card" type="button"><span aria-hidden="true">⚔</span><strong>Attaquer</strong></button></div>
+              <div class="items-column"><h3>Utiliser un objet</h3><div id="combat-items" class="combat-items"></div></div>
+              <button id="flee-button" class="action-card flee-card" type="button"><span aria-hidden="true">↪</span><strong>Fuir</strong></button>
+            </div>
+          </section>
+        </section>
+
+        <aside class="right-column">
+          <section class="paper map-panel">
+            <h2 class="panel-heading">Carte <span>(5 × 5)</span></h2>
+            <div class="map-grid" id="map-grid"></div>
+            <div class="map-legend"><span><i class="legend-marker player-marker">J</i> Joueur</span><span><i class="legend-marker camp-marker"></i> Repos</span><span><i class="legend-marker boss-marker"></i> Boss</span></div>
+            <p id="map-hint" class="map-hint" aria-live="polite"></p>
+          </section>
+          <section class="paper objective-panel">
+            <h2 class="panel-heading">Objectif</h2><div class="objective-content"><span class="objective-icon" aria-hidden="true">✦</span><div><h3 id="objective-title">Vaincre le dragon gardien</h3><p id="objective-detail">Gagne de l'expérience et trouve des armes.</p></div></div>
+          </section>
+          <section class="paper log-panel">
+            <h2 class="panel-heading">Journal <span id="status-text">Exploration</span></h2>
+            <div id="journal" class="journal" role="log" aria-live="polite" aria-label="Événements de la partie"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="end-screen" class="end-screen" hidden>
+      <div class="end-card paper">
+        <div id="end-icon" class="end-icon">✦</div><h1 id="end-title">Victoire !</h1><p id="end-message"></p>
+        <button id="end-back-button" class="button gold wide" type="button">Retour au menu</button>
+      </div>
+    </section>
+  </main>
+  <dialog id="dialog">
+    <div class="dialog-body paper"><h2 id="dialog-title"></h2><p id="dialog-message"></p><div class="dialog-buttons"><button id="dialog-cancel" class="button cream" type="button">Annuler</button><button id="dialog-confirm" class="button gold" type="button">Confirmer</button></div></div>
+  </dialog>
+</body>
+</html>
